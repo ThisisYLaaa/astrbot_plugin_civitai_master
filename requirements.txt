@@ -1,1 +1,6 @@
 aiohttp>=3.9.0
+requests>=2.31
+pydantic>=2.0
+
+# civ_shared 来自外部 AutoCivitai 目录（可用环境变量 AUTOCIVITAI_DIR 指定），不通过 pip 安装；
+# 缺了它插件在导入期就整体加载失败，见 README「前置条件（硬依赖）」。

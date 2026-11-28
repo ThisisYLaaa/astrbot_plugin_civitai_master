@@ -8,17 +8,24 @@ Civitai 云端生图 + 模型收藏夹 + Buzz 经济自动化。基于 Civitai O
   - 收藏夹：本地扫描 → SHA256 → `by-hash` 反查 civitai → 自动补全生态/URN/触发词（实测 70 文件 68 可用）
   - 云端生图：sdcpp 六生态（anima/illustrious/sdxl/sd1/pony/flux1/flux2），LoRA 叠加
     （实测 waiANIMA+绯英 = 13 Buzz / 35s；cottonanima 纯底模 = 11 Buzz / 28s）
-  - Buzz：`/buzz` 三色余额（tRPC 实测 blue/green/yellow）+ 今日本地消耗统计
-  - 自动点赞：`/autolike`，每日 UTC 0 点后定时一轮，50 赞上限 = 100 Blue Buzz/天
+  - Buzz：`/civ buzz` 三色余额（tRPC 实测 blue/green/yellow）+ 今日本地消耗统计
+  - 自动点赞：`/civ autolike`，每日 UTC 0 点后定时一轮，50 赞上限 = 100 Blue Buzz/天
     （实测限量 2 赞 +4 Buzz，满额拦截正常）
   - **每日白拿（2026-11-04 新增）**：`/civ daily`，每 UTC 日自动一轮
     - `dailyBoost` 领每日助推 **+25**
     - `firstDailyFollow` **关注 3 个新面孔 → 立刻取关**，+10/人 = **+30**，关注列表不留痕
     - 搭配自动点赞 +100，免费额度 **155 Blue Buzz/天**（`firstDailyPost` 另 +25，须真发一张图，未做）
-  - 新版本通知：`/notify` 定时轮询监控模型，出新版推送（需配 notify_umo）
-  - LLM function calling：5 工具（generate_image_cloud / search_civitai_models /
-    get_model_detail / manage_favorites / get_buzz_balance）
+  - 新版本通知：`/civ notify` 定时轮询监控模型，出新版推送（需配 notify_umo）
+  - LLM 工具（9 个，`civ_` 前缀）：`civ_generate_image`（`enable_draw=true` 才注册）/
+    `civ_search_models` / `civ_get_model_detail` / `civ_manage_favorites` / `civ_get_buzz_balance` /
+    `civ_list_base_models` / `civ_get_base_model_params` / `civ_list_loras` / `civ_get_lora_params`；
+    开 `register_legacy_tool_aliases` 时另注册旧名（`search_civitai_models` 等）做过渡兼容
   - 调度器：自包含 asyncio loop（60s tick），autolike/notify/日报三路定时
+
+## 前置条件（硬依赖）
+
+- **`AutoCivitai` 的 `civ_shared.py`（硬依赖）**：`netpool.py` 在导入期就 `ensure_civ_shared()` → `import civ_shared`，这个模块**不在本仓库**，来自同作者的 `AutoCivitai` 目录（可用环境变量 `AUTOCIVITAI_DIR` 指定）。缺了它插件**整个加载不起来**（AstrBot 日志里会是 `No module named 'civ_shared'` 这类导入错误），而不只是 Civitai 相关功能不可用。查找路径由 `resolve_autocivitai_dir()` 决定：环境变量 `AUTOCIVITAI_DIR` 优先，其次 `<AstrBot 环境目录>/AutoCivitai`，再退到 `~/AutoCivitai`。把它准备好（或设 `AUTOCIVITAI_DIR`）再启用插件。
+- Python 依赖：`aiohttp`、`requests`（pip 装，见 `requirements.txt`）、`pydantic`（AstrBot 自带）。
 
 ## 指令（统一 /civ 子指令入口）
 
@@ -48,7 +55,8 @@ Civitai 云端生图 + 模型收藏夹 + Buzz 经济自动化。基于 Civitai O
 - `autolike_enabled` / `autolike_daily_limit`(50) / `autolike_delay`(1.5s) / `autolike_nsfw`
 - `notify_umo`：通知推送目标（AstrBot 会话 umo，如 `aiocqhttp:GroupMessage:123`），留空只进日志
 - `notify_check_interval_hours`(1) / `daily_report_hour`(9)
-- `poll_interval_seconds`(2.0) / `poll_max_wait_seconds`(300)：生图任务轮询间隔与总超时
+- `poll_interval_seconds`(2.0) / `poll_max_wait_seconds`(120)：生图任务轮询间隔与总超时。
+  **别调大**：框架对单次工具调用有 150 秒硬超时，这项设过大会被框架直接掐断、用户只看到「卡住」
 - `allow_nsfw_generation`（默认**开**）：只控制「允不允许发起 NSFW 意图」，**不参与余额判定**
 - `enable_readonly_tools_when_draw_off`（默认**开**）：`enable_draw=false` 时仍注册 7 个只读工具
 - `cloud_favorites_file`：轻量索引文件名（留空 = `cloud_favorites.json`）
@@ -134,13 +142,14 @@ Civitai 云端生图 + 模型收藏夹 + Buzz 经济自动化。基于 Civitai O
 - 点赞：`POST /api/trpc/reaction.toggle`，返回 created(+2)/removed；**com 与 red 共享反应状态，固定用 com**
 - 余额：`GET /api/trpc/buzz.getBuzzAccount?batch=1&input={"json":{}}`（非官方，有降级）
 - 前置：账号完成 onboarding（Buzz 步 recaptcha 须浏览器手动过一次）
-- 指令路径实测（CCN Debug Bridge）：群聊发 `/buzz` 指令链路完整通；
+- 指令路径实测（CCN Debug Bridge）：群聊发 `/civ buzz` 指令链路完整通；
   私聊路径（friend_message_needs_wake_prefix=False）不剥 `/` 前缀，行为待真机确认
 
 ## 文件
 
 ```
-main.py          入口 + 指令族（/cf /fav /cloudfav /buzz /autolike /notify）
+main.py          入口 + 唯一指令 /civ（子命令 cf / fav / cloudfav / buzz / autolike / daily / notify）
+civitai_client.py Civitai API 薄客户端（civ_shared 的转发层：hash 反查 / 详情 / 搜索 / 下载 / SHA256；main.py、llm_tools.py、model_params.py、model_search.py、notify.py、web_favorites.py 都经它）
 cloud.py         Orchestration API 封装（submit/poll/download/extract + format_task_summary）
 favorites.py     收藏夹 CRUD + 本地扫描 + hash 反查填充
 cloud_favorites.py 收藏夹轻量索引（cloud_favorites.json + 映射，纯只读重建）
@@ -156,7 +165,7 @@ notify.py        模型新版本监控轮询
 usage.py         用量统计
 scheduler.py     定时调度（白拿链/autolike/notify/日报，UTC 日对齐 + 失败重试）
 llm_tools.py     function calling 工具（9 个规范名 + 5 个兼容别名）
-_conf_schema.json 配置项定义（26 项）
+_conf_schema.json 配置项定义（30 项）
 ```
 
 ## 已知事项

@@ -1,6 +1,6 @@
 """Orchestration API 封装（Civitai 云端生图）。
 
-实测结论（2026-10-16，LeakedYilo 账号）：
+实测结论（2026-10-16，普通账号）：
 - 端点：POST https://orchestration.civitai.com/v2/consumer/workflows?wait=60
   body: {"steps":[{"$type":"imageGen","input":{...}}]}（$type 单键，勿加 type）
 - civitai.red 的 orchestration 被 Cloudflare 拦截（403），生成只能走 com
