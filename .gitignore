@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 本地备份
+*.bak
+*.bak_*
+*.bak-*
+
+# 环境
+.env
+.venv/
+venv/
+
+# 运行期数据（正常落在 AstrBot 的 data/plugin_data 下，这里只是兜底）
+cloud_favorites*.json
+usage.json
+favorites.json
+
+# 系统
+.DS_Store
+Thumbs.db

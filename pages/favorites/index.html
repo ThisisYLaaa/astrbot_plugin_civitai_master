@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Civitai 收藏夹</title>
+<style>
+  :root {
+    --bg: #f6f7fb; --surface: #ffffff; --surface2: #f0f2f7; --line: #e0e3ec;
+    --text: #1d2330; --muted: #6b7488; --accent: #4f7dff; --ok: #2f9e44; --warn: #d9822b; --err: #d64545;
+    --radius: 10px;
+  }
+  html[data-theme="dark"] {
+    --bg: #0b0d12; --surface: #11141b; --surface2: #161a23; --line: #22262f;
+    --text: #e6e9ef; --muted: #8b94a7; --accent: #6f9bff; --ok: #51cf66; --warn: #f08c00; --err: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 14px; line-height: 1.55; padding: 18px 18px 40px;
+  }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .mono { font-family: Consolas, Monaco, monospace; font-size: 12px; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 12px 14px; margin-bottom: 14px; position: sticky; top: 0; z-index: 5;
+  }
+  .toolbar .grow { flex: 1 1 220px; min-width: 180px; }
+  input[type="text"], input[type="number"], select, textarea {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; font-size: 13px; font-family: inherit; width: 100%;
+  }
+  textarea { min-height: 70px; resize: vertical; }
+  button {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer; font-family: inherit;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { color: #fff; filter: brightness(1.08); }
+  button.danger:hover { border-color: var(--err); color: var(--err); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 1100px) { .grid { grid-template-columns: 3fr 2fr; } }
+  .pane { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .pane-head {
+    display: flex; gap: 8px; align-items: baseline; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface2);
+  }
+  .pane-head strong { font-size: 13px; }
+  .rows { display: flex; flex-direction: column; }
+  .row { border-bottom: 1px solid var(--line); padding: 10px 14px; }
+  .row:last-child { border-bottom: none; }
+  .row-top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .row-name { font-weight: 600; word-break: break-all; }
+  .badge {
+    font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--muted); white-space: nowrap;
+  }
+  .badge.ok { color: var(--ok); border-color: var(--ok); }
+  .badge.off { color: var(--warn); border-color: var(--warn); }
+  .row-meta { color: var(--muted); font-size: 12px; margin-top: 3px; word-break: break-all; }
+  .row-note { margin-top: 4px; font-size: 13px; word-break: break-word; }
+  .row-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .row-actions button { padding: 4px 10px; font-size: 12px; }
+  .empty { padding: 18px 14px; color: var(--muted); }
+  .pager { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; max-width: 380px; z-index: 40;
+    background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    border-radius: 8px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.18); display: none;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .toast.err { border-left-color: var(--err); }
+  .toast.ok { border-left-color: var(--ok); }
+  dialog {
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+    color: var(--text); padding: 0; width: min(560px, 92vw);
+  }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  .dlg-head { padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .dlg-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .dlg-foot { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .kv div:nth-child(even) { word-break: break-all; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  .hint { font-size: 12px; color: var(--muted); }
+  .row-head-note { font-size: 12px; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <h1>Civitai 收藏夹</h1>
+    <div class="grow">
+      <input id="q" type="text" maxlength="128" placeholder="搜索：名字 / 备注 / 模型 id（回车搜索）">
+    </div>
+    <div>
+      <select id="sort">
+        <option value="name">按名字排序</option>
+        <option value="added_at">按入藏时间排序</option>
+      </select>
+    </div>
+    <button id="btn-refresh">刷新</button>
+    <button id="btn-add" class="primary">添加收藏</button>
+  </div>
+
+  <div class="grid">
+    <section class="pane">
+      <div class="pane-head">
+        <strong>云端已登记</strong>
+        <span class="muted" id="count-models">—</span>
+      </div>
+      <div class="rows" id="rows-models"><div class="empty">加载中…</div></div>
+      <div class="pager">
+        <button id="prev-models">上一页</button>
+        <span class="muted" id="page-models">—</span>
+        <button id="next-models">下一页</button>
+      </div>
+    </section>
+
+    <section class="pane">
+      <div class="pane-head">
+        <strong>纯本地登记</strong>
+        <span class="muted" id="count-local">—</span>
+      </div>
+      <div class="rows" id="rows-local"><div class="empty">加载中…</div></div>
+      <div class="pager">
+        <button id="prev-local">上一页</button>
+        <span class="muted" id="page-local">—</span>
+        <button id="next-local">下一页</button>
+      </div>
+    </section>
+  </div>
+
+  <dialog id="dlg-detail">
+    <div class="dlg-head">收藏详情</div>
+    <div class="dlg-body">
+      <div class="kv" id="detail-kv"></div>
+      <div class="hint">页面只读收藏数据；插件配置请去 AstrBot 的「插件配置」页改。</div>
+    </div>
+    <div class="dlg-foot"><button id="detail-close">关闭</button></div>
+  </dialog>
+
+  <dialog id="dlg-note">
+    <div class="dlg-head">改备注</div>
+    <div class="dlg-body">
+      <div class="hint" id="note-target">—</div>
+      <div class="field">
+        <label for="note-text">备注（最多 500 字，清空即删除备注）</label>
+        <textarea id="note-text" maxlength="500"></textarea>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button id="note-cancel">取消</button>
+      <button id="note-save" class="primary">保存</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-add">
+    <div class="dlg-head">添加收藏</div>
+    <div class="dlg-body">
+      <div class="field">
+        <label for="add-model">Civitai 模型编号（必填，正整数）</label>
+        <input id="add-model" type="number" min="1" step="1" placeholder="例如 2544636">
+      </div>
+      <div class="field">
+        <label for="add-version">版本编号（可选；填了就必须是该模型的真实版本）</label>
+        <input id="add-version" type="number" min="1" step="1" placeholder="留空 = 用最新版">
+      </div>
+      <div class="hint">重复版本不会重复添加，备注与本地信息会保留。只写收藏，不动模型文件。</div>
+    </div>
+    <div class="dlg-foot">
+      <button id="add-cancel">取消</button>
+      <button id="add-submit" class="primary">添加</button>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var PAGE_SIZE = 25;
+  var FETCH_LIMIT = 100;
+  var state = {
+    models: [], local_only: [], total: 0,
+    page: { models: 0, local_only: 0 },
+    q: "", sort: "name",
+    editing: null
+  };
+
+  function api() { return window.AstrBotPluginView || window.AstrBotPluginPage; }
+
+  function el(id) { return document.getElementById(id); }
+
+  var toastTimer = null;
+  function toast(message, kind) {
+    var box = el("toast");
+    box.textContent = String(message || "");
+    box.className = "toast" + (kind ? " " + kind : "");
+    box.style.display = "block";
+    if (toastTimer) { clearTimeout(toastTimer); }
+    toastTimer = setTimeout(function () { box.style.display = "none"; }, 5000);
+  }
+
+  function fail(err) {
+    var msg = (err && err.message) ? err.message : String(err);
+    toast(msg, "err");
+    // 首载失败时不能永远停在「加载中…」——把仍是占位态的列表换成失败提示
+    ["rows-models", "rows-local"].forEach(function (id) {
+      var box = document.getElementById(id);
+      if (box && box.querySelector(".empty") && /加载中/.test(box.textContent)) {
+        box.textContent = "";
+        var d = document.createElement("div");
+        d.className = "empty";
+        d.textContent = "加载失败：" + msg + "（端点不可用或插件未加载新代码）";
+        box.appendChild(d);
+      }
+    });
+  }
+
+  function callGet(endpoint, params) {
+    var bridge = api();
+    if (!bridge) { return Promise.reject(new Error("页面桥未就绪，请从 Dashboard 插件页打开")); }
+    return bridge.apiGet(endpoint, params || {});
+  }
+
+  function callPost(endpoint, body) {
+    var bridge = api();
+    if (!bridge) { return Promise.reject(new Error("页面桥未就绪，请从 Dashboard 插件页打开")); }
+    return bridge.apiPost(endpoint, body || {});
+  }
+
+  function badge(text, cls) {
+    var span = document.createElement("span");
+    span.className = "badge" + (cls ? " " + cls : "");
+    span.textContent = text;
+    return span;
+  }
+
+  function meta(item) {
+    var bits = [];
+    bits.push(item.type || "?");
+    if (item.ecosystem) { bits.push("生态 " + item.ecosystem); }
+    if (item.model_id) { bits.push("id " + item.model_id + (item.version_id ? "@" + item.version_id : "")); }
+    bits.push("用过 " + (item.use_count || 0) + " 次");
+    if (item.added_at) { bits.push(item.added_at); }
+    return bits.join(" · ");
+  }
+
+  function renderRow(item) {
+    var row = document.createElement("div");
+    row.className = "row";
+
+    var top = document.createElement("div");
+    top.className = "row-top";
+    var name = document.createElement("span");
+    name.className = "row-name";
+    name.textContent = item.name || item.local_name || item.key;
+    top.appendChild(name);
+    if (item.cloud_ready) {
+      top.appendChild(badge("云端可用", "ok"));
+    } else {
+      top.appendChild(badge("仅本地", "off"));
+    }
+    if (item.local_name) { top.appendChild(badge("文件 " + item.local_name)); }
+    row.appendChild(top);
+
+    var m = document.createElement("div");
+    m.className = "row-meta";
+    m.textContent = meta(item);
+    row.appendChild(m);
+
+    if (item.note) {
+      var note = document.createElement("div");
+      note.className = "row-note";
+      note.textContent = "📝 " + item.note;
+      row.appendChild(note);
+    }
+
+    var actions = document.createElement("div");
+    actions.className = "row-actions";
+
+    var btnDetail = document.createElement("button");
+    btnDetail.textContent = "详情";
+    btnDetail.addEventListener("click", function () { showDetail(item); });
+    actions.appendChild(btnDetail);
+
+    var btnNote = document.createElement("button");
+    btnNote.textContent = "改备注";
+    btnNote.addEventListener("click", function () { openNote(item); });
+    actions.appendChild(btnNote);
+
+    var btnRemove = document.createElement("button");
+    btnRemove.className = "danger";
+    btnRemove.textContent = "移除收藏";
+    btnRemove.addEventListener("click", function () { removeItem(item); });
+    actions.appendChild(btnRemove);
+
+    row.appendChild(actions);
+    return row;
+  }
+
+  function renderPane(section) {
+    var rows = el("rows-" + (section === "models" ? "models" : "local"));
+    var list = state[section];
+    var page = state.page[section];
+    var pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (page >= pages) { page = pages - 1; }
+    state.page[section] = page;
+    rows.textContent = "";
+    if (!list.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = state.q ? "没有匹配的收藏" : "这里还没有收藏";
+      rows.appendChild(empty);
+    } else {
+      list.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE).forEach(function (item) {
+        rows.appendChild(renderRow(item));
+      });
+    }
+    el("page-" + (section === "models" ? "models" : "local")).textContent =
+      "第 " + (page + 1) + " / " + pages + " 页 · 共 " + list.length + " 条";
+    el("count-" + (section === "models" ? "models" : "local")).textContent =
+      list.length + " 条";
+  }
+
+  function renderAll() {
+    renderPane("models");
+    renderPane("local_only");
+  }
+
+  function splitItems(items) {
+    var models = [];
+    var local = [];
+    (items || []).forEach(function (item) {
+      if (item.section === "local_only") { local.push(item); } else { models.push(item); }
+    });
+    return { models: models, local_only: local };
+  }
+
+  function load() {
+    var params = {
+      q: state.q,
+      offset: 0,
+      limit: FETCH_LIMIT,
+      sort: state.sort
+    };
+    return callGet("/web/favorites", params).then(function (data) {
+      var split = splitItems(data.items);
+      state.models = split.models;
+      state.local_only = split.local_only;
+      state.total = data.total || 0;
+      state.page.models = 0;
+      state.page.local_only = 0;
+      renderAll();
+      if (state.total > FETCH_LIMIT) {
+        toast("共 " + state.total + " 条，当前只取回前 " + FETCH_LIMIT +
+              " 条；用搜索缩小范围可以看到其余条目。", "");
+      }
+    }).catch(fail);
+  }
+
+  function kvRow(container, label, value) {
+    var k = document.createElement("div");
+    k.textContent = label;
+    var v = document.createElement("div");
+    v.textContent = (value === null || value === undefined || value === "") ? "—" : String(value);
+    container.appendChild(k);
+    container.appendChild(v);
+  }
+
+  function showDetail(item) {
+    var kv = el("detail-kv");
+    kv.textContent = "";
+    kvRow(kv, "名称", item.name);
+    kvRow(kv, "分区", item.section === "local_only" ? "纯本地" : "云端已登记");
+    kvRow(kv, "类型", item.type);
+    kvRow(kv, "生态", item.ecosystem);
+    kvRow(kv, "模型 id", item.model_id);
+    kvRow(kv, "版本 id", item.version_id);
+    kvRow(kv, "本地文件名", item.local_name);
+    kvRow(kv, "云端可用", item.cloud_ready ? "是" : "否");
+    kvRow(kv, "文件 hash", item.file_hash);
+    kvRow(kv, "用过次数", item.use_count);
+    kvRow(kv, "入藏时间", item.added_at);
+    kvRow(kv, "备注", item.note);
+    kvRow(kv, "键", item.key);
+    kvRow(kv, "修订", item.revision);
+    el("dlg-detail").showModal();
+  }
+
+  function openNote(item) {
+    state.editing = item;
+    el("note-target").textContent = (item.name || item.key) + "（" + item.key + "）";
+    el("note-text").value = item.note || "";
+    el("dlg-note").showModal();
+  }
+
+  function saveNote() {
+    if (!state.editing) { return; }
+    var item = state.editing;
+    var btn = el("note-save");
+    btn.disabled = true;
+    callPost("/web/favorites/note", {
+      key: item.key,
+      revision: item.revision,
+      note: el("note-text").value
+    }).then(function (data) {
+      el("dlg-note").close();
+      toast("备注已保存" + (data && data.index ? "｜" + data.index : ""), "ok");
+      if (data && data.item) { Object.assign(item, data.item); renderAll(); }
+      else { return load(); }
+    }).catch(function (err) {
+      if (err && /409|revision/i.test(String(err.message || ""))) {
+        el("dlg-note").close();
+        toast("这一条刚被别处改过（revision 过期），列表已刷新，请重试", "err");
+        load();
+      } else {
+        fail(err);
+      }
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function removeItem(item) {
+    var label = item.name || item.local_name || item.key;
+    if (!window.confirm("确认移除收藏「" + label + "」？\n只移除收藏记录，模型文件不会被删除。")) {
+      return;
+    }
+    callPost("/web/favorites/remove", { key: item.key, revision: item.revision })
+      .then(function (data) {
+        toast("已移除收藏记录" + (data && data.index ? "｜" + data.index : ""), "ok");
+        return load();
+      })
+      .catch(function (err) {
+        if (err && /409|revision/i.test(String(err.message || ""))) {
+          toast("这一条刚被别处改过（revision 过期），列表已刷新，请重试", "err");
+          load();
+        } else {
+          fail(err);
+        }
+      });
+  }
+
+  function submitAdd() {
+    var rawModel = (el("add-model").value || "").trim();
+    var rawVersion = (el("add-version").value || "").trim();
+    if (!/^\d+$/.test(rawModel) || Number(rawModel) <= 0) {
+      toast("模型编号必须是正整数", "err");
+      return;
+    }
+    var payload = { model_id: Number(rawModel) };
+    if (rawVersion) {
+      if (!/^\d+$/.test(rawVersion) || Number(rawVersion) <= 0) {
+        toast("版本编号必须是正整数", "err");
+        return;
+      }
+      payload.version_id = Number(rawVersion);
+    }
+    var btn = el("add-submit");
+    btn.disabled = true;
+    callPost("/web/favorites/add", payload).then(function (data) {
+      el("dlg-add").close();
+      el("add-model").value = "";
+      el("add-version").value = "";
+      var name = (data && data.item && data.item.name) || rawModel;
+      toast("已" + ((data && data.action === "updated") ? "更新" : "添加") + "：" + name +
+            (data && data.index ? "｜" + data.index : ""), "ok");
+      return load();
+    }).catch(fail).then(function () { btn.disabled = false; });
+  }
+
+  function bind() {
+    el("btn-refresh").addEventListener("click", load);
+    el("q").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        state.q = (el("q").value || "").trim();
+        load();
+      }
+    });
+    el("sort").addEventListener("change", function () {
+      state.sort = el("sort").value === "added_at" ? "added_at" : "name";
+      load();
+    });
+    el("btn-add").addEventListener("click", function () { el("dlg-add").showModal(); });
+    el("add-cancel").addEventListener("click", function () { el("dlg-add").close(); });
+    el("add-submit").addEventListener("click", submitAdd);
+    el("detail-close").addEventListener("click", function () { el("dlg-detail").close(); });
+    el("note-cancel").addEventListener("click", function () { el("dlg-note").close(); });
+    el("note-save").addEventListener("click", saveNote);
+    el("prev-models").addEventListener("click", function () {
+      state.page.models = Math.max(0, state.page.models - 1); renderPane("models");
+    });
+    el("next-models").addEventListener("click", function () {
+      state.page.models += 1; renderPane("models");
+    });
+    el("prev-local").addEventListener("click", function () {
+      state.page.local_only = Math.max(0, state.page.local_only - 1); renderPane("local_only");
+    });
+    el("next-local").addEventListener("click", function () {
+      state.page.local_only += 1; renderPane("local_only");
+    });
+  }
+
+  bind();
+
+  // 页面自身脚本可能早于服务端注入的 bridge-sdk.js 执行：
+  // 先轮询等 window.AstrBotPluginView 出现（最多 5s），再 ready()；
+  // 不能像旧版那样在 api() 为空的瞬间直接 return——那样会永远停在「加载中…」。
+  function waitBridge(timeoutMs) {
+    var deadline = Date.now() + (timeoutMs || 5000);
+    return new Promise(function (resolve, reject) {
+      (function poll() {
+        var b = api();
+        if (b) { resolve(b); return; }
+        if (Date.now() >= deadline) {
+          reject(new Error("页面桥未就绪：请从 Dashboard 的 Civitai 大师插件页进入本页"));
+          return;
+        }
+        setTimeout(poll, 50);
+      })();
+    });
+  }
+
+  waitBridge(5000).then(function (bridge) {
+    return Promise.resolve(bridge.ready()).then(function (context) {
+      if (context && typeof context.isDark === "boolean") {
+        document.documentElement.setAttribute("data-theme", context.isDark ? "dark" : "light");
+      }
+      return load();
+    });
+  }).catch(fail);
+})();
+</script>
+</body>
+</html>

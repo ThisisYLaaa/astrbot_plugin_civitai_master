@@ -1,0 +1,184 @@
+{
+    "api_key": {
+        "description": "Civitai API key（civitai.com/user/account 生成）",
+        "hint": "必填。用于 Orchestration 生图与余额/社交操作",
+        "type": "string",
+        "default": ""
+    },
+    "enable_draw": {
+        "description": "是否启用画图",
+        "hint": "关闭后不向 bot 注入 LLM 工具，画图指令 /civ cf 也不可用；收藏夹、/civ buzz、自动点赞、每日白拿、新版本通知照常工作",
+        "type": "bool",
+        "default": true
+    },
+    "register_legacy_tool_aliases": {
+        "description": "同时注册旧版 LLM 工具名别名（过渡兼容）",
+        "hint": "关闭后仅暴露规范的 civ_* 工具名；若人设或提示词里仍引用旧工具名（如 search_civitai_models）可暂时开启",
+        "type": "bool",
+        "default": true
+    },
+    "sd_models_root": {
+        "description": "本地模型根目录（含 Stable-diffusion 与 Lora 子目录）",
+        "hint": "用于收藏夹扫描；留空则回退到 ~/sd-webui-forge-neo/models（建议直接填自己的路径）",
+        "type": "string",
+        "default": ""
+    },
+    "default_ecosystem": {
+        "description": "默认生态（未指定底模时的提示用）",
+        "hint": "anima / sdxl / sd1 / flux1 / flux2（Illustrious、Pony 均按 sdxl 处理）",
+        "type": "string",
+        "default": "anima"
+    },
+    "default_width": {
+        "description": "默认宽度",
+        "type": "int",
+        "default": 1248,
+        "hint": "默认 1248。实测细节最优在总像素 ~2.2 MP；配合 default_height=1824 = 1248×1824 (2.28 MP)"
+    },
+    "default_height": {
+        "description": "默认高度",
+        "type": "int",
+        "default": 1824,
+        "hint": "默认 1824。横构图请把这两个值对调"
+    },
+    "default_steps": {
+        "description": "默认采样步数",
+        "hint": "默认 28（对齐本地 SD 那套参数）",
+        "type": "int",
+        "default": 28
+    },
+    "default_cfg": {
+        "description": "默认 CFG Scale",
+        "hint": "默认 5.5（对齐本地 SD；Illustrious 类在 7 容易过饱和）",
+        "type": "float",
+        "default": 5.5
+    },
+    "buzz_budget_per_job": {
+        "description": "单次生图 Buzz 预算闸门（0 = 不限制）",
+        "hint": "预估超预算会被拦截，防止误烧",
+        "type": "float",
+        "default": 0
+    },
+    "autolike_enabled": {
+        "description": "每日自动点赞领 Buzz 开关",
+        "hint": "开启后每天 UTC 0 点后自动执行一轮（也可 /autolike on 动态开）",
+        "type": "bool",
+        "default": false
+    },
+    "autolike_daily_limit": {
+        "description": "每日有效点赞上限",
+        "hint": "civitai 规则：每天前 50 次有效点赞 × 2 Buzz = 100 Blue Buzz",
+        "type": "int",
+        "default": 50
+    },
+    "autolike_delay": {
+        "description": "点赞间隔秒数（另加 0-0.7s 随机抖动）",
+        "hint": "太快有风控风险，建议不低于 1.5",
+        "type": "float",
+        "default": 1.5
+    },
+    "autolike_nsfw": {
+        "description": "点赞目标的内容级别过滤",
+        "hint": "留空=全部；可填 Soft/Mature/X/False",
+        "type": "string",
+        "default": ""
+    },
+    "daily_enabled": {
+        "description": "每日白拿开关（每日助推 + 关注领分）",
+        "hint": "每个 UTC 日自动跑一轮：领每日助推 +25 → 关注 3 个新面孔并立刻取关 +30；关注列表不留痕",
+        "type": "bool",
+        "default": true
+    },
+    "daily_follow_count": {
+        "description": "每日关注领分人数",
+        "hint": "civitai 规则：每个 UTC 日（北京 08:00 换日）前 3 个人 × 10 Buzz = 30，超了不给；同一个人只给一次",
+        "type": "int",
+        "default": 3
+    },
+    "daily_delay": {
+        "description": "关注领分的操作间隔秒数（另加 0-0.8s 随机抖动）",
+        "hint": "关注→取关两步之间固定隔 1.2s 以上；太快有风控风险，建议不低于 2",
+        "type": "float",
+        "default": 2.5
+    },
+    "notify_umo": {
+        "description": "通知推送目标（AstrBot 会话 umo）",
+        "hint": "格式如 aiocqhttp:GroupMessage:123456 或 aiocqhttp:FriendMessage:123456；留空只进日志",
+        "type": "string",
+        "default": ""
+    },
+    "notify_check_interval_hours": {
+        "description": "新版本检查间隔（小时）",
+        "type": "float",
+        "default": 1
+    },
+    "daily_report_hour": {
+        "description": "每日日报推送时间（24 小时制）",
+        "type": "int",
+        "default": 9
+    },
+    "poll_interval_seconds": {
+        "description": "生图任务轮询间隔（秒）",
+        "hint": "默认 2.0；1.0 跟手但请求更密，3.0 以上反应变慢",
+        "type": "float",
+        "default": 2.0
+    },
+    "poll_max_wait_seconds": {
+        "description": "生图任务轮询总超时（秒）",
+        "hint": "默认 120。框架对单次工具调用有 150 秒硬超时，设过大会被框架直接掐断、用户只看到「卡住」；插件侧还会再夹一次上限",
+        "type": "int",
+        "default": 120
+    },
+    "allow_nsfw_generation": {
+        "description": "允许发起 NSFW 生图意图",
+        "hint": "只管意图、不查余额：civ_generate_image 的 allow_mature_content=true 在关闭时被本地拒绝。不声明成熟内容时平台不拦，blue 照样结算",
+        "type": "bool",
+        "default": true
+    },
+    "enable_readonly_tools_when_draw_off": {
+        "description": "关画图时仍注册只读 LLM 工具",
+        "hint": "开启后 enable_draw=false 只注册 7 个只读工具（不含画图与收藏管理）；想回到「一个工具都没有」就把本项关掉",
+        "type": "bool",
+        "default": true
+    },
+    "cloud_favorites_file": {
+        "description": "收藏夹轻量索引文件名（派生文件）",
+        "hint": "留空用默认 cloud_favorites.json，落在本插件数据目录；原始 favorites.json 永远是唯一真源",
+        "type": "string",
+        "default": ""
+    },
+    "login_service_url": {
+        "description": "Civitai 登录服务地址（AutoCivitai app.py）",
+        "hint": "默认 http://127.0.0.1:8600；若 app.py 端口被占后移（8601+），请手填实际端口",
+        "type": "string",
+        "default": "http://127.0.0.1:8600"
+    },
+    "hires_chain": {
+        "description": "云端画质链（生成 → 插值放大 → 二次重绘 img2img → JPEG）",
+        "hint": "auto = 启用；off = 退回单次采样。云端链路是「生成 → 插值放大 → 以放大图为 init 二次重绘（img2img）」+ 直接出 JPEG，实测约 +3 buzz / +25 秒",
+        "type": "string",
+        "options": [
+            "auto",
+            "off"
+        ],
+        "default": "auto"
+    },
+    "hires_scale": {
+        "description": "hires 插值放大倍数",
+        "hint": "默认 1.0 = 同尺寸精修。实测：放大到 1.5x 反而更糊（像素插值损失），不建议超过 1.2",
+        "type": "float",
+        "default": 1.0
+    },
+    "hires_denoise": {
+        "description": "hires 二次重绘强度（0.2–0.7）",
+        "hint": "默认 0.30。实测 0.5 会发花、0.4 略糊；0.25–0.35 最干净",
+        "type": "float",
+        "default": 0.3
+    },
+    "hires_steps": {
+        "description": "hires 二次重绘步数",
+        "hint": "默认 16。实测再高（24/36）开始出彩色噪点",
+        "type": "int",
+        "default": 16
+    }
+}

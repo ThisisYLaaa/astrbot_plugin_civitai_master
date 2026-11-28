@@ -1,0 +1,6 @@
+name: astrbot_plugin_civitai_master
+display_name: Civitai 大师
+desc: Civitai 云端生图（Orchestration API）+ 模型收藏夹（本地扫描自动填充、bot 画图优先使用）；画图可用配置一键关闭
+version: v1.3.1
+author: 半言
+repo: ""
