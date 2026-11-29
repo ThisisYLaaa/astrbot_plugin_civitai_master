@@ -22,10 +22,10 @@ Civitai 云端生图 + 模型收藏夹 + Buzz 经济自动化。基于 Civitai O
     开 `register_legacy_tool_aliases` 时另注册旧名（`search_civitai_models` 等）做过渡兼容
   - 调度器：自包含 asyncio loop（60s tick），autolike/notify/日报三路定时
 
-## 前置条件（硬依赖）
+## 前置条件
 
-- **`AutoCivitai` 的 `civ_shared.py`（硬依赖）**：`netpool.py` 在导入期就 `ensure_civ_shared()` → `import civ_shared`，这个模块**不在本仓库**，来自同作者的 `AutoCivitai` 目录（可用环境变量 `AUTOCIVITAI_DIR` 指定）。缺了它插件**整个加载不起来**（AstrBot 日志里会是 `No module named 'civ_shared'` 这类导入错误），而不只是 Civitai 相关功能不可用。查找路径由 `resolve_autocivitai_dir()` 决定：环境变量 `AUTOCIVITAI_DIR` 优先，其次 `<AstrBot 环境目录>/AutoCivitai`，再退到 `~/AutoCivitai`。把它准备好（或设 `AUTOCIVITAI_DIR`）再启用插件。
-- Python 依赖：`aiohttp`、`requests`（pip 装，见 `requirements.txt`）、`pydantic`（AstrBot 自带）。
+- **`civ_shared.py` / `civitai_api.py`（仓库自带，不再需要外部目录）**：`vendor/` 里放了一份快照，`netpool.py` 在导入期按「外部 `AutoCivitai`（`AUTOCIVITAI_DIR` 或自动探测）→ 仓库内 `vendor/`」的顺序加载，所以单独克隆本仓库就能起，不会再有 `No module named 'civ_shared'`。若你本地另有 `AutoCivitai` 目录（里面的 `civ_shared.py` 可能比这份快照新），它会被优先使用——那边的改动不必同步到本仓库也能生效；查找顺序是 `AUTOCIVITAI_DIR` → `<AstrBot 环境目录>/AutoCivitai` → `~/AutoCivitai` → `~/AstrBot/AutoCivitai`。
+- Python 依赖：`aiohttp`、`requests`、`cryptography`（见 `requirements.txt`）、`pydantic`（AstrBot 自带）。`playwright` 只有 Civitai 登录自动化那条路径用到，没装不影响生图与收藏夹。
 
 ## 指令（统一 /civ 子指令入口）
 
@@ -160,7 +160,9 @@ model_search.py  by-hash / 模型详情 / 搜索桥接（复用 AutoCivitai civi
 buzz.py          三色余额查询（tRPC）
 autolike.py      自动点赞（图流 + reaction.toggle + 限速 + 断点续领）
 daily.py         每日白拿（dailyBoost 领取 + 关注 3 人→立刻取关 +30）
-netpool.py       插件自建 HTTP 线程池（别用 asyncio.to_thread）
+netpool.py       插件自建 HTTP 线程池（别用 asyncio.to_thread）+ civ_shared 加载（外部 AutoCivitai 优先、vendor/ 兜底）
+vendor/civ_shared.py  vendored 快照：统一契约（线程池 / 收藏夹 / 下载 / 生态映射），外部 AutoCivitai 不在时用它
+vendor/civitai_api.py vendored 快照：Civitai 原生 API 封装（civ_shared 的 ensure_civitai_api 会加载它）
 notify.py        模型新版本监控轮询
 usage.py         用量统计
 scheduler.py     定时调度（白拿链/autolike/notify/日报，UTC 日对齐 + 失败重试）
